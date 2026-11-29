@@ -41,9 +41,10 @@ const AddRoom = () => {
             try {
                 const { data } = await axios.get('/api/hotels/', {headers: {Authorization: `Bearer ${await getToken()}`}})
                 if (data.success) {
-                    setHotels(data.hotels);
-                    if (data.hotels.length > 0) {
-                        setInputs(prev => ({...prev, hotelId: data.hotels[0]._id}))
+                    const approvedHotels = data.hotels.filter(hotel => hotel.status === "approved");
+                    setHotels(approvedHotels);
+                    if (approvedHotels.length > 0) {
+                        setInputs(prev => ({...prev, hotelId: approvedHotels[0]._id}))
                     }
                 } else {
                     toast.error(data.message || "Failed to fetch hotels");
@@ -135,7 +136,7 @@ const AddRoom = () => {
       {fetchingHotels ? (
         <p className='text-gray-600 mt-10'>Loading your hotels...</p>
       ) : hotels.length === 0 ? (
-        <p className='text-red-600 mt-10'>No hotels found. Please register a hotel first.</p>
+        <p className='text-red-600 mt-10'>No approved hotels are available for room creation yet.</p>
       ) : (
         <div></div>
       )}

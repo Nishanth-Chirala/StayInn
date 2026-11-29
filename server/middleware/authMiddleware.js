@@ -1,5 +1,6 @@
 import { getAuth } from "@clerk/express";
 import User from "../models/User.js";
+import Hotel from "../models/Hotel.js";
 
 export const protect = async (req, res, next) => {
     try {
@@ -39,10 +40,40 @@ export const protect = async (req, res, next) => {
     }
 };
 
-export const requireHotelOwner = (req, res, next) => {
-    if (req.user?.role !== "hotelOwner") {
-        return res.status(403).json({ success: false, message: "Hotel owner access required" });
+export const isPlatformAdmin = (user) => {
+    const configuredAdmins = (process.env.ADMIN_EMAILS || "")
+        .split(",")
+        .map(email => email.trim().toLowerCase())
+        .filter(Boolean);
+
+    return user?.role === "admin" || configuredAdmins.includes(user?.email?.trim().toLowerCase());
+};
+
+export const requireAdmin = (req, res, next) => {
+    if (!req.user) {
+        return res.status(401).json({ success: false, message: "Not authenticated" });
+    }
+
+    if (!isPlatformAdmin(req.user)) {
+        return res.status(403).json({ success: false, message: "Admin access required" });
     }
 
     next();
+};
+
+export const requireHotelOwner = async (req, res, next) => {
+    if (!req.user) {
+        return res.status(401).json({ success: false, message: "Not authenticated" });
+    }
+
+    try {
+        const approvedHotel = await Hotel.exists({ owner: req.user._id, status: "approved" });
+        if (!approvedHotel) {
+            return res.status(403).json({ success: false, message: "Approved hotel owner access required" });
+        }
+
+        next();
+    } catch (error) {
+        next(error);
+    }
 };

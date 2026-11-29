@@ -16,9 +16,9 @@ export const createRoom = async (req, res) => {
         }
 
         // Verify that the hotel belongs to the current user
-        const hotel = await Hotel.findOne({ _id: hotelId, owner: req.user._id });
+        const hotel = await Hotel.findOne({ _id: hotelId, owner: req.user._id, status: "approved" });
         if (!hotel) {
-            return res.status(403).json({ success: false, message: "Hotel not found or you are not authorized to add rooms to this hotel" });
+            return res.status(403).json({ success: false, message: "An approved hotel owned by you is required to add rooms." });
         }
 
         const parsedAmenities = typeof amenities === 'string' ? JSON.parse(amenities) : amenities;
@@ -53,16 +53,17 @@ export const createRoom = async (req, res) => {
 export const updateRoomDiscount = async (req, res) => {
     try {
         const { roomId, discount } = req.body;
-        const room = await Room.findById(roomId).populate('hotel');
+        const room = await Room.findById(roomId);
         if (!room) return res.json({ success: false, message: "Room not found" });
 
-        // Verify the hotel belongs to the current user
-        if (room.hotel.owner.toString() !== req.user._id.toString()) {
+        const hotel = await Hotel.findOne({ _id: room.hotel, owner: req.user._id, status: "approved" });
+        if (!hotel) {
             return res.status(403).json({ success: false, message: "Unauthorized" });
         }
 
         room.discount = Math.min(Math.max(Number(discount) || 0, 0), 100);
         await room.save();
+        await room.populate("hotel");
 
         res.json({ success: true, message: "Room discount updated successfully", room });
     } catch (error) {
@@ -77,13 +78,14 @@ export const getRoomById = async (req, res) => {
         const { id } = req.params;
         const room = await Room.findById(id).populate({
             path: 'hotel',
+            match: { status: "approved" },
             populate: {
                 path: 'owner',
                 select: 'image',
             }
         });
 
-        if (!room) {
+        if (!room || !room.hotel) {
             return res.status(404).json({ success: false, message: 'Room not found' });
         }
 
@@ -97,7 +99,9 @@ export const getRoomById = async (req, res) => {
 export const getRooms = async (req, res) => {
     try {
         // Finding rooms
-        const rooms = await Room.find({isAvailable: true}).populate({
+        const approvedHotels = await Hotel.find({ status: "approved" }).select("_id").lean();
+        const hotelIds = approvedHotels.map(hotel => hotel._id.toString());
+        const rooms = await Room.find({ isAvailable: true, hotel: { $in: hotelIds } }).populate({
             path: 'hotel',
             populate: {
                 path: 'owner',
@@ -115,7 +119,7 @@ export const getRooms = async (req, res) => {
 export const getOwnerRooms = async (req, res) => {
     try {
         // Get all hotels owned by this user
-        const hotels = await Hotel.find({ owner: req.user._id });
+        const hotels = await Hotel.find({ owner: req.user._id, status: "approved" });
         if (!hotels || hotels.length === 0) {
             return res.json({success: false, message: "No hotels found"});
         }
@@ -138,11 +142,11 @@ export const toggleRoomAvailabililty = async (req, res) => {
         // Getting room id
         const { roomId } = req.body;
         // Gettign room data
-        const roomData = await Room.findById(roomId).populate('hotel');
+        const roomData = await Room.findById(roomId);
         if (!roomData) return res.json({success: false, message: "Room not found"});
 
-        // Verify the hotel belongs to the current user
-        if (roomData.hotel.owner.toString() !== req.user._id.toString()) {
+        const hotel = await Hotel.findOne({ _id: roomData.hotel, owner: req.user._id, status: "approved" });
+        if (!hotel) {
             return res.status(403).json({ success: false, message: "Unauthorized" });
         }
 

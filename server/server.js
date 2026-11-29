@@ -12,6 +12,7 @@ import roomRouter from "./routes/roomRoute.js";
 import bookingRouter from "./routes/bookingRoutes.js";
 import reviewRouter from "./routes/reviewRoutes.js";
 import { stripeWebhooks } from "./controllers/stripeWebhooks.js";
+import adminRouter from "./routes/adminRoutes.js";
 
 dotenv.config();
 
@@ -30,15 +31,7 @@ const allowedOrigins = [
 ].filter(Boolean);
 
 app.use(cors({
-    origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
-            return;
-        }
-
-        callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
+    origin: 'http://localhost:5173'
 }));
 
 // API to listen to Stripe Webhooks
@@ -62,6 +55,7 @@ app.use('/api/rooms', roomRouter)
 // 5th Route ( Booking Route )
 app.use('/api/bookings', bookingRouter)
 app.use('/api/reviews', reviewRouter)
+app.use('/api/admin', adminRouter)
 
 // Port for running
 const PORT = process.env.PORT || 3000;

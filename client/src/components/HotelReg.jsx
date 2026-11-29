@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 
 const HotelReg = () => {
 
-  const {setShowHotelReg, axios, getToken, setIsOwner} = useAppContext();
+  const {setShowHotelReg, axios, getToken} = useAppContext();
 
   // To store the form data
   const [name, setName] = useState("");
@@ -23,7 +23,6 @@ const HotelReg = () => {
         // Checking the data
         if(data.success){
             toast.success(data.message)
-            setIsOwner(true)
             // Hidding the Reg form
             setShowHotelReg(false);
         } else {

@@ -1,11 +1,18 @@
-// Get /api/user/  
+import Hotel from "../models/Hotel.js";
+import { isPlatformAdmin } from "../middleware/authMiddleware.js";
 
-// Function to get user role and searched cities  (1st controller)
+// Get /api/user/
 export const getUserData = async (req, res) => {
     try {
-        const role = req.user.role;
+        const approvedHotel = await Hotel.exists({ owner: req.user._id, status: "approved" });
         const recentSearchedCities = req.user.recentSearchedCities;
-        res.json({success: true, role, recentSearchedCities})
+        res.json({
+            success: true,
+            role: req.user.role,
+            isOwner: Boolean(approvedHotel),
+            isAdmin: isPlatformAdmin(req.user),
+            recentSearchedCities,
+        });
     } catch (error) {
         res.json({success: false, message: error.message})
     }

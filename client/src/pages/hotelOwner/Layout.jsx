@@ -6,14 +6,18 @@ import { useAppContext } from '../../context/AppContext'
 
 const Layout = () => {
 
-  const {isOwner, navigate} = useAppContext();
+  const {isOwner, isUserDataLoaded, navigate} = useAppContext();
 
   useEffect(() => {
-    if(!isOwner){
+    if(isUserDataLoaded && !isOwner){
       // Redirecting to homepage if User is not the Owner
       navigate('/')
     }
-  },[isOwner])
+  },[isOwner, isUserDataLoaded, navigate])
+
+  if (!isUserDataLoaded || !isOwner) {
+    return <div className='p-8 text-center text-gray-600'>Checking owner access...</div>
+  }
 
   return (
     <div className='flex flex-col h-screen'>

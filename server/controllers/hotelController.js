@@ -1,5 +1,4 @@
 import Hotel from "../models/Hotel.js";
-import User from "../models/User.js";
 import transporter from "../configs/nodemailer.js";
 
 // Creating API controller function 
@@ -12,13 +11,13 @@ export const registerHotel = async (req, res) => {
         const {name, address, contact, city} = req.body;
         const owner = req.user._id;
 
-        // Create hotel (users can now register multiple hotels)
-        await Hotel.create({ name, address, contact, city, owner });
+        const hotel = await Hotel.create({ name, address, contact, city, owner, status: "pending" });
 
-        // Updating role
-        await User.findByIdAndUpdate(owner, { role: "hotelOwner" });
-
-        return res.json({ success: true, message: "Hotel Registered Successfully" });
+        return res.status(201).json({
+            success: true,
+            message: "Hotel application submitted for review.",
+            hotel,
+        });
 
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });

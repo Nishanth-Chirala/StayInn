@@ -1,7 +1,7 @@
 // 1st importing backend url from the env - to use it for backend API call
 // Using axios package for api call
 import axios from "axios";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser, useAuth } from "@clerk/clerk-react";
 import { toast } from 'react-hot-toast';
@@ -16,12 +16,15 @@ export const AppProvider = ({ children }) => {
     const currency = import.meta.env.VITE_CURRENCY || "$";
     const navigate = useNavigate();
     // Getting user from the clerk
-    const {user} = useUser();
+    const {user, isLoaded: isUserLoaded} = useUser();
     // Extracting token 
-    const { getToken } = useAuth();
+    const { getToken: getClerkToken } = useAuth();
+    const getToken = useCallback(() => getClerkToken(), [getClerkToken]);
 
     // State Variables
     const [isOwner, setIsOwner] = useState(false);
+    const [isAdmin, setIsAdmin] = useState(false);
+    const [isUserDataLoaded, setIsUserDataLoaded] = useState(false);
     const [showHotelReg, setShowHotelReg] = useState(false);
     const [searchedCities, setSearchedCities] = useState([]);
     const [rooms, setRooms] = useState([]);
@@ -43,32 +46,43 @@ export const AppProvider = ({ children }) => {
     }
 
     // Function to fetch users and also check user roles
-    const fetchUser = async () => {
+    const fetchUser = useCallback(async () => {
+        if (!user) {
+            setIsOwner(false);
+            setIsAdmin(false);
+            setSearchedCities([]);
+            setIsUserDataLoaded(true);
+            return;
+        }
+
+        setIsUserDataLoaded(false);
         try {
             // Making API call
             const {data} = await axios.get('/api/user', {headers: {Authorization: `Bearer ${await getToken()}`}})
             // Checking the data
             if(data.success){
-                setIsOwner(data.role === "hotelOwner")
+                setIsOwner(data.isOwner)
+                setIsAdmin(data.isAdmin)
                 setSearchedCities(data.recentSearchedCities)
             } else {
-                // Retry Fetching  User Details after 5 seconds
-                setTimeout(() => {
-                    fetchUser()
-                }, 5000);
+                throw new Error(data.message || "Failed to fetch user access.");
             }
         } catch (error) {
             // Toast Notification
             toast.error(error.message)
+            setIsOwner(false);
+            setIsAdmin(false);
+        } finally {
+            setIsUserDataLoaded(true);
         }
-    }
+    }, [getToken, user])
 
     // Executing fetchUser function - whenever the component gets loaded
     useEffect(() => {
-        if(user){
+        if (isUserLoaded) {
             fetchUser();
         }
-    },[user])
+    }, [fetchUser, isUserLoaded])
 
     // Executing fetchRooms function - whenever the component gets loaded
     useEffect(() => {
@@ -77,7 +91,7 @@ export const AppProvider = ({ children }) => {
 
     // Value Object
     const value = {
-        currency, navigate, user, getToken, isOwner, setIsOwner, axios, showHotelReg, setShowHotelReg,searchedCities, setSearchedCities, rooms, setRooms
+        currency, navigate, user, getToken, isOwner, isAdmin, isUserDataLoaded, axios, showHotelReg, setShowHotelReg,searchedCities, setSearchedCities, rooms, setRooms
     }
 
     return (

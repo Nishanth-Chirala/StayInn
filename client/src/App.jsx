@@ -17,13 +17,19 @@ import Loader from './components/Loader';
 import ReviewSubmission from './pages/ReviewSubmission';
 import Experience from './pages/Experience';
 import About from './pages/About';
+import MyHotels from './pages/MyHotels';
+import HotelApprovals from './pages/admin/HotelApprovals';
 
 const App = () => {
 
   const isOwnerPath = useLocation().pathname.includes("owner");
-  const {showHotelReg} = useAppContext();
+  const {showHotelReg,isAdmin} = useAppContext();
 
-  return (
+  return isAdmin ? (
+    <Routes>
+      <Route path='/' element={<HotelApprovals/>}/>
+    </Routes>
+  ) :(
     <div>
 
       <Toaster />
@@ -38,9 +44,11 @@ const App = () => {
            <Route path='/rooms' element={<AllRooms/>}/>
            <Route path='/rooms/:id' element={<RoomDetails/>}/>
            <Route path='/my-bookings' element={<MyBookings/>}/>
+           <Route path='/my-hotels' element={<MyHotels/>}/>
            <Route path='/review-submission' element={<ReviewSubmission/>}/>
            <Route path='/experience' element={<Experience/>}/>
            <Route path='/about' element={<About/>}/>
+           
            <Route path='/loader/:nextUrl' element={<Loader/>}/>
            {/* Owner Layout  */}
            <Route path='/owner' element={<Layout/>}>

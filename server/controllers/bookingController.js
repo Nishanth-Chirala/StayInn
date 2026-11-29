@@ -21,6 +21,11 @@ const checkAvailability = async ({ checkInDate, checkOutDate, room }) => {
     }
 }
 
+const findApprovedRoom = (roomId) => Room.findById(roomId).populate({
+    path: "hotel",
+    match: { status: "approved" },
+});
+
 // API to check availability of room
 // Endpoint
 // POST /api/bookings/check-availability
@@ -41,6 +46,11 @@ export const checkAvailabilityAPI = async (req, res) => {
 
         if (checkOut <= checkIn) {
             return res.status(400).json({ success: false, message: 'Check-out date must be after check-in date.' });
+        }
+
+        const roomData = await findApprovedRoom(room);
+        if (!roomData?.hotel) {
+            return res.status(404).json({ success: false, message: "Room not found." });
         }
 
         const isAvailable = await checkAvailability({ checkInDate, checkOutDate, room });
@@ -79,14 +89,14 @@ export const createBooking = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Check-out date must be after check-in date.' });
         }
 
+        const roomData = await findApprovedRoom(room);
+        if (!roomData?.hotel) {
+            return res.status(404).json({ success: false, message: "Room not found or hotel is not approved." });
+        }
+
         const isAvailable = await checkAvailability({ checkInDate, checkOutDate, room });
         if (!isAvailable) {
             return res.json({ success: false, message: 'Room is not available' });
-        }
-
-        const roomData = await Room.findById(room).populate('hotel');
-        if (!roomData) {
-            return res.status(404).json({ success: false, message: 'Room not found.' });
         }
 
         if (guestCount > roomData.maxGuests) {
@@ -189,7 +199,7 @@ export const getHotelBookings = async (req, res) => {
     try {
         
         // Find all hotels for this owner
-        const hotels = await Hotel.find({ owner: req.user._id });
+        const hotels = await Hotel.find({ owner: req.user._id, status: "approved" });
         if(!hotels || hotels.length === 0) {
             return res.json({success: false, message: "No hotels found"});
         }
